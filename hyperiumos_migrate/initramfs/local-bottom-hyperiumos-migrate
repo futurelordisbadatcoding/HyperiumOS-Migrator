@@ -1,0 +1,133 @@
+#!/bin/sh
+# One-shot initramfs local-bottom script for Ubuntu -> HyperiumOS in-place migration.
+# Only activates when kernel cmdline contains "hyperiumos_migrate=1".
+
+PREREQ=""
+prereqs() {
+    echo "$PREREQ"
+}
+
+case "$1" in
+    prereqs)
+        prereqs
+        exit 0
+        ;;
+esac
+
+if ! grep -qw "hyperiumos_migrate=1" /proc/cmdline; then
+    exit 0
+fi
+
+. /scripts/functions
+
+STATE_DIR="${rootmnt}/var/lib/hyperiumos-migrate"
+STAGED_ROOT="${STATE_DIR}/newroot"
+MANIFEST="${STATE_DIR}/manifest.env"
+READY_FILE="${STATE_DIR}/READY"
+
+if [ ! -f "$READY_FILE" ] || [ ! -f "$MANIFEST" ] || [ ! -d "$STAGED_ROOT/usr" ]; then
+    log_warning_msg "HyperiumOS migration marker not found; continuing normal boot."
+    exit 0
+fi
+
+. "$MANIFEST"
+
+log_begin_msg "HyperiumOS: Remounting root read-write for in-place OS swap"
+mount -o remount,rw "${rootmnt}" || {
+    log_failure_msg "Failed to remount ${rootmnt} read-write"
+    exit 1
+}
+
+# Move staged root out of /var/lib/hyperiumos-migrate before moving /var
+NEWROOT_TMP="${rootmnt}/.hyperiumos-newroot"
+rm -rf "${NEWROOT_TMP}"
+mv "${STAGED_ROOT}" "${NEWROOT_TMP}" || {
+    log_failure_msg "Failed to stage .hyperiumos-newroot"
+    exit 1
+}
+
+# Preserve /home when it resides on the root partition
+if [ "${HOME_MODE}" = "same_partition_dir" ] && [ -d "${rootmnt}/home" ]; then
+    log_begin_msg "HyperiumOS: Preserving /home personal data"
+    if [ -d "${NEWROOT_TMP}/home" ]; then
+        rmdir "${NEWROOT_TMP}/home" 2>/dev/null || rm -rf "${NEWROOT_TMP}/home"
+    fi
+    mv "${rootmnt}/home" "${NEWROOT_TMP}/home" || {
+        log_failure_msg "Failed to preserve /home!"
+        exit 1
+    }
+    log_end_msg
+fi
+
+# Archive or remove old Ubuntu OS directories (never touching /home or non-Linux partitions)
+OS_DIRS="bin sbin lib lib32 lib64 libx32 usr etc var opt srv snap boot"
+if [ "${KEEP_BACKUP}" = "1" ]; then
+    BACKUP_DIR="${rootmnt}/.ubuntu-backup"
+    mkdir -p "${BACKUP_DIR}"
+    log_begin_msg "HyperiumOS: Archiving previous Ubuntu OS to /.ubuntu-backup"
+    for d in ${OS_DIRS}; do
+        if [ -e "${rootmnt}/${d}" ] || [ -L "${rootmnt}/${d}" ]; then
+            mv "${rootmnt}/${d}" "${BACKUP_DIR}/${d}"
+        fi
+    done
+    log_end_msg
+else
+    log_begin_msg "HyperiumOS: Removing previous Ubuntu OS directories"
+    for d in ${OS_DIRS}; do
+        if [ -e "${rootmnt}/${d}" ] || [ -L "${rootmnt}/${d}" ]; then
+            rm -rf "${rootmnt}/${d}"
+        fi
+    done
+    log_end_msg
+fi
+
+# Promote HyperiumOS rootfs into /
+log_begin_msg "HyperiumOS: Activating HyperiumOS root filesystem"
+for item in "${NEWROOT_TMP}"/*; do
+    [ -e "$item" ] || [ -L "$item" ] || continue
+    base="$(basename "$item")"
+    # Never overwrite an existing /home (e.g. if separate mountpoint or already moved)
+    if [ "$base" = "home" ] && [ -e "${rootmnt}/home" ]; then
+        continue
+    fi
+    mv "$item" "${rootmnt}/${base}"
+done
+rmdir "${NEWROOT_TMP}" 2>/dev/null || rm -rf "${NEWROOT_TMP}"
+
+for d in proc sys dev run tmp mnt media boot/efi; do
+    mkdir -p "${rootmnt}/${d}"
+done
+chmod 1777 "${rootmnt}/tmp"
+log_end_msg
+
+# Install HyperiumOS GRUB bootloader (preserving existing EFI entries like Windows)
+log_begin_msg "HyperiumOS: Updating GRUB bootloader"
+mount --bind /dev "${rootmnt}/dev"
+mount -t proc proc "${rootmnt}/proc"
+mount -t sysfs sysfs "${rootmnt}/sys"
+
+if [ "${BOOT_MODE}" = "uefi" ] && [ -n "${EFI_UUID}" ]; then
+    mount "UUID=${EFI_UUID}" "${rootmnt}/boot/efi" 2>/dev/null || true
+    chroot "${rootmnt}" /usr/sbin/grub-install \
+        --target=x86_64-efi \
+        --efi-directory=/boot/efi \
+        --bootloader-id=HyperiumOS \
+        --no-uefi-secure-boot || true
+elif [ -n "${ROOT_DISK}" ]; then
+    chroot "${rootmnt}" /usr/sbin/grub-install "${ROOT_DISK}" || true
+fi
+
+chroot "${rootmnt}" /usr/sbin/update-grub || true
+
+if [ "${BOOT_MODE}" = "uefi" ]; then
+    umount "${rootmnt}/boot/efi" 2>/dev/null || true
+fi
+umount "${rootmnt}/sys" 2>/dev/null || true
+umount "${rootmnt}/proc" 2>/dev/null || true
+umount "${rootmnt}/dev" 2>/dev/null || true
+log_end_msg
+
+sync
+umount "${rootmnt}" 2>/dev/null || true
+log_success_msg "HyperiumOS migration complete. Rebooting..."
+reboot -f

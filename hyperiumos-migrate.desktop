@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Migrate to HyperiumOS
+Comment=Replace Ubuntu with HyperiumOS without deleting personal data
+Exec=hyperiumos-migrate --gui
+Icon=system-software-install
+Terminal=false
+Type=Application
+Categories=System;Utility;
+Keywords=hyperiumos;ubuntu;migrate;upgrade;os;
+StartupNotify=true

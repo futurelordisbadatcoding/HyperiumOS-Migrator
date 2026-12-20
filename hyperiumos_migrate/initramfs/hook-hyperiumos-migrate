@@ -1,0 +1,24 @@
+#!/bin/sh
+# Initramfs hook for HyperiumOS one-shot in-place migration.
+set -e
+
+PREREQ=""
+prereqs() {
+    echo "$PREREQ"
+}
+
+case "$1" in
+    prereqs)
+        prereqs
+        exit 0
+        ;;
+esac
+
+. /usr/share/initramfs-tools/hook-functions
+
+# Ensure core utilities are available in initramfs for the swap
+for bin in chroot sync reboot; do
+    if command -v "$bin" >/dev/null 2>&1; then
+        copy_exec "$(command -v "$bin")" /sbin 2>/dev/null || true
+    fi
+done
