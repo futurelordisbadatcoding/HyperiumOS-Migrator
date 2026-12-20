@@ -308,15 +308,20 @@ class MigratorWindow(Gtk.ApplicationWindow):
         hdr.add_css_class("section-hdr")
         card.append(hdr)
 
-        self.chk_backup = Gtk.CheckButton(
-            label="Keep previous Ubuntu OS backup in /.ubuntu-backup (recommended)"
+        self.chk_reset_gnome = Gtk.CheckButton(
+            label="Reset Ubuntu GNOME & desktop settings (recommended — clean HyperiumOS experience)"
         )
-        self.chk_backup.set_active(self.report.can_stage_with_backup)
-        self.chk_network = Gtk.CheckButton(label="Preserve NetworkManager Wi-Fi & VPN profiles")
+        self.chk_reset_gnome.set_active(True)
+        self.chk_backup = Gtk.CheckButton(
+            label="Keep old Ubuntu OS backup in /.ubuntu-backup (uses extra disk space)"
+        )
+        self.chk_backup.set_active(False)
+        self.chk_network = Gtk.CheckButton(label="Preserve Wi-Fi & VPN profiles")
         self.chk_network.set_active(True)
         self.chk_ssh = Gtk.CheckButton(label="Preserve SSH host keys")
-        self.chk_ssh.set_active(True)
+        self.chk_ssh.set_active(False)
 
+        card.append(self.chk_reset_gnome)
         card.append(self.chk_backup)
         card.append(self.chk_network)
         card.append(self.chk_ssh)
@@ -471,6 +476,8 @@ class MigratorWindow(Gtk.ApplicationWindow):
             args.extend(["--iso", self.source_entry.get_text().strip()])
         if not self.chk_backup.get_active():
             args.append("--no-backup")
+        if not self.chk_reset_gnome.get_active():
+            args.append("--keep-ubuntu-desktop")
         if not self.chk_network.get_active():
             args.append("--no-network")
         if not self.chk_ssh.get_active():
@@ -525,6 +532,7 @@ class MigratorWindow(Gtk.ApplicationWindow):
                 keep_backup=self.chk_backup.get_active(),
                 keep_network=self.chk_network.get_active(),
                 keep_ssh_keys=self.chk_ssh.get_active(),
+                reset_gnome=self.chk_reset_gnome.get_active(),
                 log_cb=self._append_log,
                 progress_cb=self._set_progress,
             )

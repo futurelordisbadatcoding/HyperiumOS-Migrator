@@ -12,7 +12,7 @@ from typing import Callable
 
 
 GITHUB_LATEST_RELEASE_API = (
-    "https://api.github.com/repos/futurelordisbadatcoding/HyperiumOS/releases/latest"
+    "https://api.github.com/repos/futurelordisbadatcoding/futurelordisbadatcoding.github.io/releases/latest"
 )
 SQUASHFS_RELATIVE_PATH = "live/filesystem.squashfs"
 

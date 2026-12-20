@@ -153,9 +153,10 @@ def stage_migration(
     report: PreflightReport,
     iso_path: Path | None = None,
     squashfs_path: Path | None = None,
-    keep_backup: bool = True,
+    keep_backup: bool = False,
     keep_network: bool = True,
     keep_ssh_keys: bool = True,
+    reset_gnome: bool = True,
     dry_run: bool = False,
     log_cb: Callable[[str], None] | None = None,
     progress_cb: Callable[[str, float], None] | None = None,
@@ -233,6 +234,7 @@ def stage_migration(
     manifest_text = (
         f'HOME_MODE="{report.home_mode}"\n'
         f'KEEP_BACKUP="{"1" if keep_backup else "0"}"\n'
+        f'RESET_GNOME="{"1" if reset_gnome else "0"}"\n'
         f'BOOT_MODE="{report.boot_mode}"\n'
         f'EFI_UUID="{report.efi_uuid or ""}"\n'
         f'ROOT_DISK="{report.root_disk or ""}"\n'

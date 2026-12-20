@@ -51,6 +51,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--squashfs", type=Path, help="Path to HyperiumOS filesystem.squashfs")
     parser.add_argument("--download", action="store_true", help="Download latest HyperiumOS ISO from GitHub")
     parser.add_argument("--no-backup", action="store_true", help="Do not keep /.ubuntu-backup of old Linux OS")
+    parser.add_argument("--keep-backup", action="store_true", help="Keep /.ubuntu-backup of old Linux OS")
+    parser.add_argument("--keep-ubuntu-desktop", action="store_true", help="Keep old Ubuntu GNOME/dconf/GTK settings instead of resetting to HyperiumOS defaults")
     parser.add_argument("--no-network", action="store_true", help="Do not copy NetworkManager profiles")
     parser.add_argument("--no-ssh-keys", action="store_true", help="Do not copy SSH host keys")
     parser.add_argument("--dry-run", action="store_true", help="Verify preflight and staging plan without disk changes")
@@ -73,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
         print("Staged migration cancelled and cleaned up.")
         return 0
 
-    keep_backup = not args.no_backup
+    keep_backup = args.keep_backup and not args.no_backup
     report = run_preflight(backup_enabled=keep_backup)
 
     if args.inspect:
@@ -107,6 +109,7 @@ def main(argv: list[str] | None = None) -> int:
         keep_backup=keep_backup,
         keep_network=not args.no_network,
         keep_ssh_keys=not args.no_ssh_keys,
+        reset_gnome=not args.keep_ubuntu_desktop,
         dry_run=args.dry_run,
         log_cb=print,
         progress_cb=lambda msg, frac: print(f"[{int(frac * 100):3d}%] {msg}"),

@@ -94,6 +94,36 @@ for item in "${NEWROOT_TMP}"/*; do
 done
 rmdir "${NEWROOT_TMP}" 2>/dev/null || rm -rf "${NEWROOT_TMP}"
 
+# Reset Ubuntu GNOME/desktop configs inside /home/* while keeping all personal files
+if [ "${RESET_GNOME:-1}" = "1" ] && [ -d "${rootmnt}/home" ]; then
+    log_begin_msg "HyperiumOS: Cleaning old Ubuntu GNOME settings (keeping personal files)"
+    for user_home in "${rootmnt}/home"/*; do
+        [ -d "$user_home" ] || continue
+        for cfg in \
+            ".config/dconf" \
+            ".config/gnome-shell" \
+            ".config/gtk-3.0" \
+            ".config/gtk-4.0" \
+            ".config/autostart" \
+            ".config/monitors.xml" \
+            ".local/share/gnome-shell" \
+            ".local/share/gnome-settings-daemon" \
+            ".local/share/applications" \
+            ".cache" \
+            ".face" \
+            ".face.icon"
+        do
+            rm -rf "${user_home}/${cfg}"
+        done
+        if [ -d "${rootmnt}/etc/skel" ]; then
+            uid_gid="$(stat -c '%u:%g' "$user_home" 2>/dev/null || echo '1000:1000')"
+            cp -a "${rootmnt}/etc/skel/." "${user_home}/" 2>/dev/null || true
+            chown -R "${uid_gid}" "${user_home}/.config" "${user_home}/.local" 2>/dev/null || true
+        fi
+    done
+    log_end_msg
+fi
+
 for d in proc sys dev run tmp mnt media boot/efi; do
     mkdir -p "${rootmnt}/${d}"
 done

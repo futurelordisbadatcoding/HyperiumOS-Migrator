@@ -29,12 +29,14 @@ Version: ${VERSION}
 Section: admin
 Priority: optional
 Architecture: ${ARCH}
-Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, squashfs-tools, initramfs-tools, grub2-common, policykit-1 | pkexec
+Depends: python3 (>= 3.10), python3-gi, gir1.2-gtk-4.0, pkexec | policykit-1
+Recommends: squashfs-tools, initramfs-tools, grub2-common
 Maintainer: HyperiumOS <noreply@hyperiumos.org>
 Description: In-place Ubuntu to HyperiumOS migration wizard
  Replaces the Ubuntu Linux OS with HyperiumOS while preserving /home
  personal data, user accounts, network profiles, and non-Linux partitions.
 EOF
 
-dpkg-deb --build "${STAGE}" "${SCRIPT_DIR}/dist/${PKG_NAME}_${VERSION}_${ARCH}.deb"
+find "${STAGE}" -type d -exec chmod 0755 {} +
+dpkg-deb --root-owner-group -Zxz --build "${STAGE}" "${SCRIPT_DIR}/dist/${PKG_NAME}_${VERSION}_${ARCH}.deb"
 echo "Built: ${SCRIPT_DIR}/dist/${PKG_NAME}_${VERSION}_${ARCH}.deb"
